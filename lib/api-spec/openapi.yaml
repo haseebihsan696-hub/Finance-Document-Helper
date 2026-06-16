@@ -3,13 +3,20 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Finance AI Assistant API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: documents
+    description: Financial document operations
+  - name: conversations
+    description: Conversation and chat operations
+  - name: analytics
+    description: Analytics and stats
+
 paths:
   /healthz:
     get:
@@ -24,6 +31,126 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /documents:
+    get:
+      operationId: listDocuments
+      tags: [documents]
+      summary: List uploaded documents
+      responses:
+        "200":
+          description: List of documents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Document"
+
+  /documents/{id}:
+    get:
+      operationId: getDocument
+      tags: [documents]
+      summary: Get document details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Document details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Document"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteDocument
+      tags: [documents]
+      summary: Delete a document
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /documents/{id}/conversations:
+    get:
+      operationId: listConversations
+      tags: [conversations]
+      summary: List conversations for a document
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Conversations for document
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Message"
+
+  /documents/{id}/ask:
+    post:
+      operationId: askQuestion
+      tags: [conversations]
+      summary: Ask a question about a document (SSE streaming)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuestionInput"
+      responses:
+        "200":
+          description: Streaming answer (text/event-stream)
+
+  /analytics/summary:
+    get:
+      operationId: getAnalyticsSummary
+      tags: [analytics]
+      summary: Get analytics summary across all documents
+      responses:
+        "200":
+          description: Analytics summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsSummary"
+
+  /analytics/recent:
+    get:
+      operationId: getRecentActivity
+      tags: [analytics]
+      summary: Get recent document uploads and queries
+      responses:
+        "200":
+          description: Recent activity feed
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +161,93 @@ components:
       required:
         - status
 
+    Document:
+      type: object
+      required: [id, filename, documentType, status, createdAt]
+      properties:
+        id:
+          type: integer
+        filename:
+          type: string
+        originalName:
+          type: string
+        documentType:
+          type: string
+          description: "invoice | receipt | statement | expense_report | other"
+        status:
+          type: string
+          description: "pending | analyzed | error"
+        vendorName:
+          type: ["string", "null"]
+        totalAmount:
+          type: ["string", "null"]
+        billingDate:
+          type: ["string", "null"]
+        taxAmount:
+          type: ["string", "null"]
+        subtotal:
+          type: ["string", "null"]
+        lineItems:
+          type: ["string", "null"]
+          description: JSON array of line items as string
+        rawExtraction:
+          type: ["string", "null"]
+          description: Full AI extraction result
+        imageUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    Message:
+      type: object
+      required: [id, documentId, role, content, createdAt]
+      properties:
+        id:
+          type: integer
+        documentId:
+          type: integer
+        role:
+          type: string
+          description: "user | assistant"
+        content:
+          type: string
+        createdAt:
+          type: string
+
+    QuestionInput:
+      type: object
+      required: [question]
+      properties:
+        question:
+          type: string
+
+    AnalyticsSummary:
+      type: object
+      required: [totalDocuments, totalQuestions, documentsByType, recentUploads]
+      properties:
+        totalDocuments:
+          type: integer
+        totalQuestions:
+          type: integer
+        documentsByType:
+          type: object
+          additionalProperties:
+            type: integer
+        recentUploads:
+          type: integer
+
+    ActivityItem:
+      type: object
+      required: [id, type, description, createdAt]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          description: "upload | question"
+        description:
+          type: string
+        documentId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string

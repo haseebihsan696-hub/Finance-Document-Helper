@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Finance AI Assistant"
+version = "1.0.0"
+id = "artifacts/finance-ai"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18304
+
+[services.development]
+run = "pnpm --filter @workspace/finance-ai run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/finance-ai", "run", "build" ]
+publicDir = "artifacts/finance-ai/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18304"
+BASE_PATH = "/"
